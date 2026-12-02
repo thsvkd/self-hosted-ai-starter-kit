@@ -14,6 +14,9 @@ class RunScriptRequest(BaseModel):
 
 app = FastAPI()
 
+# 이 파일이 있는 디렉터리(compose에서 /data/py_scripts로 마운트)의 .py만 실행합니다
+SCRIPTS_DIR = Path(__file__).resolve().parent
+
 
 @app.post("/run-script")
 async def run_script(req: RunScriptRequest):
@@ -21,9 +24,10 @@ async def run_script(req: RunScriptRequest):
     if not script_path:
         raise HTTPException(status_code=400, detail="Missing 'script_path' parameter")
 
-    p = Path(script_path)
-    if not p.exists() or not p.is_file():
-        raise HTTPException(status_code=400, detail=f"Script not found: {script_path}")
+    # 디렉터리 밖, .py가 아닌 파일, 없는 파일을 같은 응답으로 거부해서 파일 존재 여부가 드러나지 않게 합니다
+    p = Path(script_path).resolve()
+    if p.parent != SCRIPTS_DIR or p.suffix != ".py" or p == Path(__file__).resolve() or not p.is_file():
+        raise HTTPException(status_code=400, detail="Invalid script_path")
 
     # Use the same Python interpreter that's running this server
     python_executable = sys.executable or "python"
